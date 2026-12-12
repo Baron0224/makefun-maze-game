@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberway — The Cartographer's Maze</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #141a26; color: #e8e3d3;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #app { max-width: 1020px; margin: 0 auto; padding: 14px 16px 18px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: 3px; color: #ffd98a; }
+  h1 span { font-size: 13px; letter-spacing: 1px; color: #9aa5bd; font-weight: 400; }
+  #level-name { font-size: 15px; color: #e8e3d3; font-weight: 600; }
+  #stage { display: flex; gap: 14px; margin-top: 10px; align-items: flex-start; }
+  #board { position: relative; flex: none; }
+  #game { display: block; width: 660px; height: 484px; border: 2px solid #33415e;
+    border-radius: 8px; background: #0b0f18; cursor: pointer; }
+  #overlay { position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 28px 44px;
+    background: rgba(11, 15, 24, 0.82); border-radius: 8px; }
+  #overlay[hidden] { display: none; }
+  #overlay-title { margin: 0 0 10px; font-size: 30px; letter-spacing: 4px; color: #ffd98a; }
+  #overlay-body { font-size: 14.5px; line-height: 1.55; max-width: 500px; }
+  #overlay-body .big { font-size: 21px; font-weight: 700; color: #7be0a3; }
+  #overlay-body .controls { color: #9aa5bd; font-size: 13px; }
+  #overlay-body .muted { color: #9aa5bd; font-weight: 400; font-size: 14px; }
+  button { background: #2e8f86; color: #fff; border: 0; border-radius: 6px;
+    padding: 9px 18px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  button:hover { background: #37a89e; }
+  #overlay-button { margin-top: 14px; font-size: 16px; padding: 11px 26px; }
+  #side { flex: 1; min-width: 300px; }
+  .panel { background: #1c2436; border: 1px solid #33415e; border-radius: 8px; padding: 10px 12px; }
+  .panel h2 { margin: 0 0 6px; font-size: 12px; letter-spacing: 2px; color: #9aa5bd; }
+  #minimap { display: block; width: 300px; height: 240px; margin: 0 auto; }
+  #stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 10px; margin-top: 10px; }
+  .stat { background: #1c2436; border: 1px solid #33415e; border-radius: 8px; padding: 6px 8px; text-align: center; }
+  .stat .label { display: block; font-size: 10.5px; letter-spacing: 1px; color: #9aa5bd; text-transform: uppercase; }
+  .stat .value { display: block; font-size: 19px; font-weight: 700; color: #ffd98a; }
+  #message { margin-top: 10px; min-height: 42px; font-size: 14px; line-height: 1.45; }
+  #legend { margin-top: 10px; font-size: 12.5px; line-height: 1.7; color: #c9d2e6; }
+  #legend b { color: #ffd98a; }
+  #buttons { display: flex; gap: 8px; margin-top: 10px; }
+  #buttons button { flex: 1; padding: 8px 6px; font-size: 13.5px; background: #33415e; }
+  #buttons button:hover { background: #3f5074; }
+  #seed-line { margin-top: 8px; font-size: 12px; color: #9aa5bd; text-align: center; }
+  footer { margin-top: 10px; font-size: 12.5px; color: #9aa5bd; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>EMBERWAY <span>THE CARTOGRAPHER'S MAZE</span></h1>
+    <div id="level-name">Descent 1 of 5</div>
+  </header>
+  <div id="stage">
+    <div id="board">
+      <canvas id="game" width="660" height="484" aria-label="Emberway maze view. Walk with WASD or arrow keys, or click a corridor."></canvas>
+      <div id="overlay" hidden>
+        <h2 id="overlay-title">EMBERWAY</h2>
+        <div id="overlay-body"></div>
+        <button id="overlay-button" type="button">Begin</button>
+      </div>
+    </div>
+    <div id="side">
+      <div class="panel">
+        <h2>YOUR MAP — FILLS AS YOU WALK</h2>
+        <canvas id="minimap" width="300" height="240" aria-label="Map of the explored maze"></canvas>
+      </div>
+      <div id="stats">
+        <div class="stat"><span class="label">Time</span><span class="value" id="stat-time">0:00.0</span></div>
+        <div class="stat"><span class="label">Steps</span><span class="value" id="stat-steps">0</span></div>
+        <div class="stat"><span class="label">Map drawn</span><span class="value" id="stat-map">0%</span></div>
+        <div class="stat"><span class="label">Keys</span><span class="value" id="stat-keys">0</span></div>
+        <div class="stat"><span class="label">Chalk</span><span class="value" id="stat-chalk">5</span></div>
+        <div class="stat"><span class="label">Waystars</span><span class="value" id="stat-stars">0/3</span></div>
+      </div>
+      <div class="panel" id="message" role="status">Find the Dawn Gate.</div>
+      <div class="panel" id="legend">
+        <b>Gold gate</b> — the way out &nbsp;·&nbsp; <b>Brass key</b> — opens one gate<br>
+        <b>White cross</b> — your chalk &nbsp;·&nbsp; <b>Flame</b> — brazier: burns 5s off the clock<br>
+        <b>Thorns</b> — snare: slow +2s &nbsp;·&nbsp; <b>Purple shade</b> — warden: knockback +5s (flares repel it)<br>
+        Par time <b id="stat-par">1:15.0</b> — beat it with waystars for an S.
+      </div>
+      <div id="buttons">
+        <button id="new-run" type="button">New run</button>
+        <button id="mute" type="button">Mute (M)</button>
+      </div>
+      <div id="seed-line">Seed —</div>
+    </div>
+  </div>
+  <footer>WASD / arrows walk · click a corridor to walk there · Space chalk · P pause · R restart descent · five descents, one dawn</footer>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
